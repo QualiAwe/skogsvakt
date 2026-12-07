@@ -4,13 +4,13 @@ const tyngst = (a, b) => b.jur.styrka - a.jur.styrka || a.kat - b.kat || !!b.rl 
 
 export const ort = s => (s || "").toLowerCase().replace(/(^|[\s-])\p{L}/gu, x => x.toUpperCase());
 
-export function tips({ p, o, samrad, arter, varden, NAMN, sett, namn }) {
+export function tips({ p, o, samrad, arter, varden, NAMN, sett, namn, kopiaTill = [] }) {
   const bra = [...arter].filter(a => a.viktig && a.kat < 2 && !a.bast.osakerArt)
     .sort(tyngst);
   const inne = bra.filter(a => a.kat === 0).slice(0, 10), nara = bra.filter(a => a.kat === 1).slice(0, 5);
   const kartor = varden.filter(v => v.id !== "kskog").map(v => `- ${NAMN[v.id]} (${v.inne ? "överlappar" : "inom cirka 100 m"})`);
   const del = [];
-  del.push(`Hej!\n\nJag vill lämna uppgifter om naturvärden som rör ${samrad ? "samrådsärendet" : "avverkningsanmälan"} ${p.Beteckn || ""} i ${ort(p.Kommun) || "kommunen"} (omkring ${o.lat.toFixed(5)}, ${o.lon.toFixed(5)} i WGS 84).`);
+  del.push(`Till Skogsstyrelsen\n\nHej!\n\nJag vill lämna uppgifter om naturvärden som rör ${samrad ? "samrådsärendet" : "avverkningsanmälan"} ${p.Beteckn || ""} i ${ort(p.Kommun) || "kommunen"} (omkring ${o.lat.toFixed(5)}, ${o.lon.toFixed(5)} i WGS 84).`);
   if (sett) del.push("Mina egna iakttagelser:\n" + sett);
   if (inne.length) del.push("Arter som är rapporterade inom området:\n" + inne.map(rad).join("\n"));
   if (nara.length) del.push("Arter som är rapporterade inom 200 m från området:\n" + nara.map(rad).join("\n"));
@@ -20,7 +20,12 @@ export function tips({ p, o, samrad, arter, varden, NAMN, sett, namn }) {
   const stark = bra.filter(a => a.jur.styrka > 1);
   if (stark.length) del.push(`Särskilt skyddade av artskyddsförordningen är ${stark.slice(0, 6).map(a => a.namn).join(", ")}. Skälen finns i bilagan.`);
   const atg = samrad ? "åtgärden" : "avverkningen";
-  del.push(`Jag ber er att, med stöd av 12 kap. 6 § eller 26 kap. miljöbalken:\n- i första hand förbjuda ${atg}\n- i andra hand besluta om den hänsyn som behövs för att skydda naturvärdena\n- kräva en artinventering innan tiden går ut. Det är den som vill avverka som ska visa att reglerna följs.\n\nJag ber er också att kontrollera skyddsklassade arter som inte visas öppet, och att meddela mig vad ni beslutar.`);
+  del.push(`Jag ber er att, med stöd av 12 kap. 6 § eller 26 kap. miljöbalken:\n- i första hand förbjuda ${atg}\n- i andra hand besluta om den hänsyn som behövs för att skydda naturvärdena\n- kräva en artinventering innan tiden går ut. Det är den som vill ${samrad ? "utföra åtgärden" : "avverka"} som ska visa att reglerna följs.\n\nJag ber er också att kontrollera skyddsklassade arter som inte visas öppet, och att meddela mig vad ni beslutar.`);
+  const er = { lst: "- Länsstyrelsen: Se över om arterna kräver dispens eller tillsyn enligt artskyddsförordningen, och om området bör skyddas.",
+    kommun: `- Kommunen: Lämna synpunkter till Skogsstyrelsen. Pröva om området kan bli kommunalt naturreservat, och stoppa ${atg} om marken är er.`,
+    nsf: "- Naturskyddsföreningen: Kan ni eller er lokala krets inventera området, yttra er och vid behov överklaga?" };
+  const kop = ["lst", "kommun", "nsf"].filter(k => kopiaTill.includes(k)).map(k => er[k]);
+  if (kop.length) del.push("Till er som får kopia:\n" + kop.join("\n"));
   del.push("Bilaga: artlista med alla fynd (PDF)");
   del.push("Vänliga hälsningar\n" + (namn || "[Ditt namn]"));
   return { till: "skogsstyrelsen@skogsstyrelsen.se", amne: `Uppgifter om naturvärden, ärende ${p.Beteckn || ""}`, text: del.join("\n\n") };
@@ -47,17 +52,18 @@ export function overklaga({ p, samrad, arter, sett, namn, frist }) {
 const kort = ({ p, o, samrad, arter, sett }) => {
   const inne = arter.filter(a => a.viktig && a.kat === 0 && !a.bast.osakerArt).sort((a, b) => !!b.rl - !!a.rl);
   return [`Det gäller ${samrad ? "samrådsärende" : "avverkningsanmälan"} ${p.Beteckn || ""} i ${ort(p.Kommun)}${p.AnmaldHa ? `, ${String(p.AnmaldHa).replace(".", ",")} hektar` : ""} (${o.lat.toFixed(5)}, ${o.lon.toFixed(5)}).`,
-    inne.length ? `I området är bland annat ${inne.slice(0, 6).map(a => a.namn + (a.rl ? ` (${a.rl})` : "")).join(", ")} rapporterade. Alla fynd finns i bilagan.` : "", sett || ""].filter(Boolean).join("\n\n");
+    inne.length ? `I området är bland annat ${inne.slice(0, 6).map(a => a.namn + (a.rl ? ` (${a.rl})` : "")).join(", ")} rapporterade. Alla fynd finns i bilagan.` : "", sett ? "Mina egna iakttagelser:\n" + sett : ""].filter(Boolean).join("\n\n");
 };
 export function politiker(d) {
   const { p, vem, namn } = d, till = { kommun: d.kommunEpost || "", riksdag: "", regering: "li.registrator@regeringskansliet.se" }[vem];
   const be = { kommun: "Jag ber er i fullmäktige och kommunstyrelsen att:\n- ta reda på om kommunen äger eller kan köpa marken\n- pröva om området kan bli kommunalt naturreservat\n- yttra er till Skogsstyrelsen\n- berätta vad ni tänker göra.",
-    riksdag: "Jag vet att du inte kan avgöra ett enskilt ärende. Men det visar vad dagens regler leder till. Jag vill veta:\n- hur du vill skydda skogar med höga naturvärden\n- om du vill ställa en fråga till ansvarig minister\n- hur du ser på de kortare frister som väntas 2027.",
+    riksdag: "Jag vet att du inte kan avgöra ett enskilt ärende. Men det visar vad dagens regler leder till. Jag vill veta:\n- hur du vill skydda skogar med höga naturvärden\n- om du vill ställa en fråga till ansvarig minister\n- hur du ser på planerna på kortare väntetid före avverkning.",
     regering: "Jag vet att ni inte kan styra ett enskilt ärende. Jag ber er ta med exemplet i arbetet med skogspolitiken och svara på:\n- hur skogar med höga naturvärden ska hinna upptäckas innan de avverkas\n- hur Sverige ska nå målen om skyddad skog." }[vem];
-  return { till, amne: `Värdefull skog hotas av avverkning i ${ort(p.Kommun)}`, text: `Hej!\n\nJag skriver för att en skog jag bryr mig om kan avverkas.\n\n${kort(d)}\n\n${be}\n\nVänliga hälsningar\n${namn || "[Ditt namn]"}` };
+  return { till, amne: d.samrad ? `Skog hotas i ${ort(p.Kommun)}` : `Skog hotas av avverkning i ${ort(p.Kommun)}`, text: `Hej!\n\nJag skriver för att en skog jag bryr mig om ${d.samrad ? "kan påverkas av en åtgärd som är anmäld för samråd hos Skogsstyrelsen" : "är anmäld för avverkning"}.\n\n${kort(d)}\n\n${be}\n\nVänliga hälsningar\n${namn || "[Ditt namn]"}` };
 }
 export function bolag(d) {
-  return { till: "", amne: `Synpunkter på planerad avverkning, ${d.p.Beteckn || ""}`, text: `Hej!\n\nJag har sett att ni är inblandade i en planerad avverkning och vill lämna synpunkter innan den börjar.\n\n${kort(d)}\n\nJag ber er att:\n- inte avverka området, eller pausa tills det är inventerat\n- berätta vilken naturvärdesbedömning ni har gjort\n- svara på om ni är certifierade enligt FSC eller PEFC, och hur avverkningen stämmer med de reglerna.\n\nVänliga hälsningar\n${d.namn || "[Ditt namn]"}` };
+  const s = d.samrad;
+  return { till: "", amne: `Synpunkter på planerad ${s ? "åtgärd i skog" : "avverkning"}, ${d.p.Beteckn || ""}`, text: `Hej!\n\nJag har sett att ni är inblandade i en planerad ${s ? "åtgärd i skog" : "avverkning"} och vill lämna synpunkter innan den börjar.\n\n${kort(d)}\n\nJag ber er att:\n- ${s ? "avstå från åtgärden" : "inte avverka området"}, eller pausa tills naturvärdena är inventerade\n- berätta vilken naturvärdesbedömning ni har gjort\n- svara på om ni är certifierade enligt FSC eller PEFC, och hur ${s ? "åtgärden" : "avverkningen"} stämmer med de reglerna.\n\nVänliga hälsningar\n${d.namn || "[Ditt namn]"}` };
 }
 
 export function media(d) {
