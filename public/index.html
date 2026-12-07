@@ -1,30 +1,32 @@
 <!DOCTYPE html>
 <html lang="sv"><head><meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1"><title>Skogsvakten – säg din mening innan det är för sent</title>
-<meta name="description" content="Se skog som anmälts för avverkning och vilka arter som lever där.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Skogsvakten – säg din mening innan det är för sent</title>
+<meta name="description" content="Se skog som anmälts för avverkning, vilka arter som lever där och hur du gör din röst hörd.">
+<meta name="theme-color" content="#12402f">
+<link rel="manifest" href="manifest.webmanifest"><link rel="icon" href="ikon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="ikon-192.png">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..700&family=Gabarito:wght@500..800&display=swap">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<style>
-*{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;height:100vh;display:grid;grid-template-columns:1fr 440px;font:15px/1.5 system-ui,sans-serif;color:#1b2a21}
-#k{position:relative;min-height:0}#karta{position:absolute;inset:0}
-#topp{position:absolute;z-index:1000;top:10px;left:56px;right:10px;display:flex;gap:8px;flex-wrap:wrap}
-#topp>*{background:#fff;border:1px solid #b9c5bc;border-radius:6px;padding:6px 10px;font:inherit;color:inherit}
-aside{overflow:auto;padding:20px;border-left:1px solid #d3dcd5;background:#fff}
-h1{font-size:1.4rem;margin:0 0 .5rem;line-height:1.25}h2{font-size:1.05rem;margin:1.4rem 0 .3rem}
-p{margin:.4rem 0}.dampad{color:#56655b;font-size:.9rem}
-.frist{background:#1f4d36;color:#fff;border-radius:8px;padding:12px 14px;margin:12px 0}.frist b{font-size:1.25rem;display:block}
-.frist.sen{background:#5b6460}
-.art{padding:10px 0;border-bottom:1px solid #e1e7e2}.art i{color:#56655b;font-size:.9rem}
-.t{display:inline-block;border-radius:4px;padding:0 7px;margin:2px 4px 0 0;font-size:.82rem}
-.r{background:#fbdcd8;color:#8a1c10}.n{background:#d9f0dd;color:#14532d}.s{background:#dde6fa;color:#1e3a8a}
-.obs{background:#fff4d6;border-radius:6px;padding:10px 12px;margin:12px 0}
-.motto{font-size:1.1rem;color:#1f4d36}a{color:#1f4d36}summary{cursor:pointer;padding:8px 0}
-@media(max-width:800px){body{grid-template-columns:1fr;grid-template-rows:50vh 1fr}aside{border-left:0}}
-</style></head><body>
-<div id="k"><div id="karta"></div><div id="topp">
-<select id="dagar" aria-label="Period"><option value="42">Anmälda senaste 6 veckorna</option><option value="90">Senaste 3 månaderna</option><option value="365">Senaste året</option></select>
-<button id="har">Min plats</button><span id="lage" role="status">Startar …</span></div></div>
-<aside id="panel" aria-live="polite"></aside>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="karta" aria-label="Karta"></div>
+<div id="flyt">
+  <form id="sok" role="search"><input id="ort" type="search" placeholder="Sök ort" aria-label="Sök ort eller koordinat" autocomplete="off" enterkeyhint="search"><div id="traffar" hidden></div></form>
+  <button id="har" type="button" aria-label="Min plats" title="Min plats"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+  <button id="kartval" type="button"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2.200"/><circle cx="8" cy="17" r="2.200"/></svg><span>Filter</span></button>
+  <span id="lage" role="status">Startar</span>
+</div>
+<main id="ark" data-lage="halv">
+  <button id="grepp" type="button" aria-label="Visa mer eller mindre"></button>
+  <div id="vy" tabindex="-1"></div>
+</main>
+<nav id="meny" aria-label="Huvudmeny">
+  <button type="button" data-vy="nara"><svg viewBox="0 0 24 24"><path d="m9 4 6 2.500 5-2v13L15 20l-6-2.500-5 2v-13L9 4ZM9 4v13.500M15 6.500V20"/></svg>Karta</button>
+  <button type="button" data-vy="samrad"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H11l-5 4v-4H4V5Z"/></svg>Samråd</button>
+  <button type="button" data-vy="vakta"><svg viewBox="0 0 24 24"><path d="M6 17V11a6 6 0 0 1 12 0v6l1.500 1.500h-15L6 17ZM10 21h4"/></svg>Vakta</button>
+  <button type="button" data-vy="om"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.500 9.500a2.500 2.500 0 1 1 3.500 2.300c-.7.3-1 .8-1 1.700M12 17v.1"/></svg>Hjälp</button>
+</nav>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module" src="app.js"></script>
 </body></html>
