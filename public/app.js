@@ -239,7 +239,7 @@ function argument(a) {
 function plan(a) {
   const nyckel = "plan-" + (a.p.Beteckn || ""), gjort = new Set(minne.las(nyckel, []));
   const steg = [["handl", "Begär ut handlingarna", "Se vem som avverkar och vilken hänsyn som planeras", "handl"], ["leta", "Gå ut och leta arter", "Rapportera i Artportalen med exakt plats"], ["tips", "Mejla alla berörda", "Med artlista, och kopia till länsstyrelsen, kommunen och Naturskyddsföreningen", "tips"],
-    ["bolag", "Skriv till skogsbolaget", "Be dem avstå, och fråga om certifiering", "bolag"], ["pol", "Kontakta politiker", "Kommunen, riksdagen och regeringen", "pol"], ["media", "Berätta för andra", "Grannar, lokaltidning och skogsgrupper"], ["over", "Överklaga", "Först när väntetiden gått ut eller ett beslut finns. Oftast genom en förening", "over"]];
+    ["bolag", "Skriv till skogsbolaget", "Be dem avstå, och fråga om certifiering", "bolag"], ["pol", "Kontakta politiker", "Kommunen, riksdagen och regeringen", "pol"], ["media", "Tipsa lokala medier", "Tidningar, SVT och Sveriges Radio i länet", "media"], ["over", "Överklaga", "Först när väntetiden gått ut eller ett beslut finns. Oftast genom en förening", "over"]];
   const rubrik = h("b"), upp = () => rubrik.textContent = `${gjort.size} av ${steg.length} klara`; upp();
   return h("div", {}, h("p", { class: "framsteg" }, rubrik), steg.map(([id, t, info, brev]) => h("div", { class: "kryss", style: "cursor:auto" },
     h("input", { type: "checkbox", checked: gjort.has(id), "aria-label": "Klart: " + t, on: { change: e => { e.target.checked ? gjort.add(id) : gjort.delete(id); minne.spara(nyckel, [...gjort]); upp() } } }),
@@ -344,21 +344,22 @@ function artRuta(ruta, s, a) {
 
 // ---------- Brev ----------
 function laddaNer(fil) { const u = URL.createObjectURL(fil), l = h("a", { href: u, download: fil.name }); document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000) }
-function brevRuta(gor, kopior = () => [], fil = null, alla = false, oppen = false) {
-  let andrad = false;
+function brevRuta(gor, kopior = () => [], fil = null, alla = false, oppen = false, hemlig = false) {
+  let andrad = false, knapptext = null;
   const till = h("input", { type: "email", autocomplete: "off" }), amne = h("input", {}), text = h("textarea", { class: "brev", on: { input: () => andrad = true } }), info = h("p", { class: "liten", role: "status" });
-  const nu = () => ({ till: till.value.trim(), kopia: kopior(), amne: amne.value, text: text.value });
+  const nu = () => ({ till: till.value.trim(), kopia: kopior(), hemlig, amne: amne.value, text: text.value });
   const klar = m => /\[[^\]]+\]/.test(m.text) ? "Fyll i det som står inom [hakparentes] först." : "";
-  const uppdatera = () => { const m = gor(); if (m.till || !till.value) till.value = m.till; if (!andrad) { amne.value = m.amne; text.value = m.text } else info.textContent = "Du har ändrat brevet själv, så fälten ovanför uppdaterar det inte längre." };
+  const uppdatera = () => { const m = gor(); if (m.till || !till.value) till.value = m.till; knapptext?.(); if (!andrad) { amne.value = m.amne; text.value = m.text } else info.textContent = "Du har ändrat brevet själv, så fälten ovanför uppdaterar det inte längre." };
   uppdatera();
-  const huvud = h("button", { type: "button", class: "knapp" }), knapptext = () => { const n = 1 + kopior().length; huvud.textContent = alla ? (n > 1 ? `Mejla alla ${n} och hämta bilagan` : "Mejla och hämta bilagan") : fil ? "Öppna mejlet och hämta bilagan" : "Öppna i min mejlapp" };
+  const huvud = h("button", { type: "button", class: "knapp" }); knapptext = () => { const n = 1 + kopior().length; huvud.textContent = alla ? (n > 1 ? `Mejla alla ${n} och hämta bilagan` : "Mejla och hämta bilagan") : fil ? "Öppna mejlet och hämta bilagan" : "Öppna i min mejlapp" };
   knapptext();
   return { uppdatera, knapptext, el: [
     h("details", { class: "ruta", open: oppen }, h("summary", {}, "Läs och ändra brevet"), h("label", { class: "falt" }, "Till", till), h("label", { class: "falt" }, "Ämne", amne), h("label", { class: "falt" }, "Brev", text)),
     (huvud.onclick = () => { const m = nu(), fel = klar(m) || (m.till ? "" : "Fyll i vem brevet ska till."); if (fel) { info.textContent = fel; return }
       const l = mejl.lank(m); const f = fil?.(); if (f) laddaNer(f);
       info.textContent = (f ? `Bilagan ”${f.name}” laddades ner. Lägg till den i mejlet innan du skickar. ` : "Öppnar din mejlapp. Du skickar själv. ") + (l.length > 1900 ? "Blir texten avklippt, använd Kopiera brevet." : "");
-      setTimeout(() => location.href = l, f ? 700 : 0) }, huvud), info, h("div", { class: "par" },
+      setTimeout(() => location.href = l, f ? 700 : 0) }, huvud), info, h("p", { class: "liten" }, "Mejlet skickas från din egen adress, och svaren kommer till din inkorg. Öppnas ingen mejlapp? Använd Gmail eller Outlook i webbläsaren:"), h("div", { class: "par" },
+    Object.entries(mejl.webb).map(([n, gor2]) => h("button", { type: "button", class: "knapp ljus", on: { click: () => { const m = nu(), fel = klar(m) || (m.till ? "" : "Fyll i vem brevet ska till."); if (fel) { info.textContent = fel; return } window.open(gor2(m), "_blank", "noopener"); const f = fil?.(); if (f) { laddaNer(f); info.textContent = `Bilagan ”${f.name}” laddades ner. Lägg till den i mejlet innan du skickar.` } } } }, n)),
     fil && mobil.matches && navigator.canShare?.({ files: [new File(["x"], "x.pdf", { type: "application/pdf" })] }) ? h("button", { type: "button", class: "knapp ljus", on: { click: async () => { const m = nu(), fel = klar(m); if (fel) { info.textContent = fel; return }
       const f = fil(); navigator.clipboard?.writeText([m.till, ...m.kopia].join(", ")).catch(() => {});
       try { await navigator.share({ files: [f], title: m.amne, text: m.text }); info.textContent = "Adresserna är kopierade, klistra in dem i Till." } catch (x) { if (x.name !== "AbortError") info.textContent = "Det gick inte att dela. Använd knappen ovanför." } } } }, "Dela brev med bilaga") : null,
@@ -376,10 +377,13 @@ function vyTips(a, sort = "tips") {
     tips: "Visa Skogsstyrelsen vad som lever här, innan väntetiden går ut. Konkreta fynd kan få dem att kräva hänsyn eller säga nej.",
     pol: "Politiker avgör sällan enskilda avverkningar. Men kommunen kan äga mark och bilda naturreservat, och riksdagen bestämmer reglerna.",
     bolag: "Vem som avverkar står ofta i handlingarna. Skriv till företag, inte till privatpersoner.",
+    media: "Journalister avgör själva vad de skriver om. Ett kort och konkret tips har störst chans. Alla får det samtidigt, utan att se varandra.",
     over: (t.tillstand ? "Skogen kräver tillstånd, så det är beslutet om tillstånd som kan överklagas. " : t.kvar > 0 ? `För tidigt, om Skogsstyrelsen inte redan har fattat ett beslut. Använd ”Mejla alla” nu. Har de inte ingripit omkring ${dag(t.slut)} går det att överklaga. ` : t.slut ? `Har Skogsstyrelsen inte ingripit kan det räknas som ett beslut. Skynda: räkna med tre veckor, alltså till omkring ${dagE}. Tiden kan ha börjat senare om anmälan var ofullständig, så begär ut handlingarna. ` : "") + "Oftast måste en förening överklaga. Låt någon juridiskt kunnig läsa innan du skickar.",
     handl: "Här ser du vem som ska avverka, vilken hänsyn som planeras, om anmälan är komplett och om det finns ett beslut." };
   let b, komm = "";
-  const info = h("p"), plats = h("div"), val2 = h("div", { class: "val rull" }), mott = h("div");
+  const info = h("p"), plats = h("div"), val2 = h("div", { class: "val rull" }), mott = h("div"), mRuta = h("div");
+  const medier = adr.medier(lk).map(([n, e]) => { const ruta = h("input", { type: "checkbox", checked: true, on: { change: () => b.uppdatera() } }); return { ruta, e, el: h("label", { class: "kryss" }, ruta, h("span", {}, h("b", {}, n), h("span", { class: "liten" }, e))) } }), valdaM = () => medier.filter(x => x.ruta.checked).map(x => x.e);
+  mRuta.append(h("h2", {}, "De här får tipset"), ...medier.map(x => x.el));
   const [l1, sett] = falt("Vad har du själv sett?", "Arter, gamla träd, död ved, bäckar. Det väger tyngst.", "textarea", { on: { input: () => b.uppdatera() } });
   const [l2, namn] = falt("Ditt namn", "", "input", { autocomplete: "name", value: minne.las("namn", ""), on: { input: () => { minne.spara("namn", namn.value); b.uppdatera() } } });
   const vem = h("select", { on: { change: () => rita() } }, [["kommun", "Kommunens politiker"], ["riksdag", "En riksdagsledamot"], ["regering", "Regeringen"]].map(([k, x]) => new Option(x, k)));
@@ -389,19 +393,19 @@ function vyTips(a, sort = "tips") {
     .map(([id, rubrik, e]) => { const ruta = h("input", { type: "checkbox", checked: !!e, "aria-label": "Skicka kopia till " + rubrik, on: { change: () => b.knapptext() } }),
       epost = h("input", { type: "email", value: e, "aria-label": "E-post till " + rubrik, style: "width:100%;margin-top:4px", on: { input: () => { ruta.checked = /@.+\./.test(epost.value); b.knapptext() }, change: () => { if (id === "nsf") minne.spara("nsf-" + lk, epost.value.trim()) } } });
       return { id, ruta, epost, el: h("div", { class: "kryss", style: "cursor:auto" }, ruta, h("span", { style: "flex:1;min-width:0" }, h("b", {}, rubrik), epost)) } });
-  const kopior = () => sort === "tips" ? lista.filter(x => x.ruta.checked).map(x => x.epost.value.trim()).filter(x => /^[^@\s?&,]+@[^@\s?&,]+\.[^@\s?&,]+$/.test(x)) : [];
+  const kopior = () => sort === "media" ? valdaM().slice(1) : sort === "tips" ? lista.filter(x => x.ruta.checked).map(x => x.epost.value.trim()).filter(x => /^[^@\s?&,]+@[^@\s?&,]+\.[^@\s?&,]+$/.test(x)) : [];
   mott.append(h("h2", {}, "De här får mejlet"),  h("div", { class: "kryss", style: "cursor:auto" }, h("input", { type: "checkbox", checked: true, disabled: true, "aria-label": "Skogsstyrelsen får alltid mejlet" }), h("span", {}, h("b", {}, "Skogsstyrelsen"), h("span", { class: "liten" }, adr.SKS))), ...lista.map(x => x.el));
   const data = () => ({ p: a.p, o: a.o, samrad: a.samrad, arter: a.arter, varden: a.varden, NAMN, KAT, ort, sett: sett.value.trim(), namn: namn.value.trim(), vem: vem.value, kommunEpost: komm, frist: t });
   function rita() {
-    b = brevRuta(() => ({ tips: mejl.tips, over: mejl.overklaga, handl: mejl.handlingar, pol: mejl.politiker, bolag: mejl.bolag })[sort](data()), kopior, sort === "handl" ? null : () => bilaga(data()), sort === "tips", sort !== "tips");
-    info.textContent = INFO[sort]; l1.hidden = sort === "handl"; l5.hidden = sort !== "pol"; mott.hidden = sort !== "tips";
-    val2.replaceChildren(...[["tips", "Mejla alla"], ["pol", "Politiker"], ["bolag", "Skogsbolag"], ["over", "Överklaga"], ["handl", "Begär ut handlingar"]].map(([k, x]) => h("button", { type: "button", "aria-pressed": String(sort === k), on: { click: () => { sort = k; rita() } } }, x)));
+    b = brevRuta(() => ({ tips: mejl.tips, over: mejl.overklaga, handl: mejl.handlingar, pol: mejl.politiker, bolag: mejl.bolag, media: d => ({ ...mejl.media(d), till: valdaM()[0] || "" }) })[sort](data()), kopior, sort === "handl" ? null : () => bilaga(data()), sort === "tips" || sort === "media", sort !== "tips" && sort !== "media", sort === "media");
+    info.textContent = INFO[sort]; l1.hidden = sort === "handl"; l5.hidden = sort !== "pol"; mott.hidden = sort !== "tips"; mRuta.hidden = sort !== "media";
+    val2.replaceChildren(...[["tips", "Mejla alla"], ["media", "Tidningar"], ["pol", "Politiker"], ["bolag", "Skogsbolag"], ["over", "Överklaga"], ["handl", "Begär ut handlingar"]].map(([k, x]) => h("button", { type: "button", "aria-pressed": String(sort === k), on: { click: () => { sort = k; rita() } } }, x)));
     plats.replaceChildren(...b.el);
   }
   rita();
   adr.kommun(a.p).then(e => { komm = e; const k = lista.find(x => x.id === "kommun"); if (e && !k.epost.value) { k.epost.value = e; k.ruta.checked = true; b.knapptext() } else if (!e && !k.epost.value) k.epost.placeholder = "Hittade ingen adress"; if (sort === "pol") b.uppdatera() });
   visaVy("brev", h("button", { type: "button", class: "bak", on: { click: () => { arkLage("halv"); a.rita() } } }, "Tillbaka"), h("h1", {}, "Säg ifrån"), info,
-    !a.klar ? h("p", { class: "obs" }, "Arterna är inte hämtade än. Gå tillbaka och vänta om du vill ha med dem.") : null, val2, l5, l1, l2, mott, plats);
+    !a.klar ? h("p", { class: "obs" }, "Arterna är inte hämtade än. Gå tillbaka och vänta om du vill ha med dem.") : null, val2, l5, l1, l2, mott, mRuta, plats);
 }
 
 // ---------- Vy: Skogstyp ----------

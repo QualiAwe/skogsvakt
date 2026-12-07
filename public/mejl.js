@@ -60,6 +60,12 @@ export function bolag(d) {
   return { till: "", amne: `Synpunkter på planerad avverkning, ${d.p.Beteckn || ""}`, text: `Hej!\n\nJag har sett att ni är inblandade i en planerad avverkning och vill lämna synpunkter innan den börjar.\n\n${kort(d)}\n\nJag ber er att:\n- inte avverka området, eller pausa tills det är inventerat\n- berätta vilken naturvärdesbedömning ni har gjort\n- svara på om ni är certifierade enligt FSC eller PEFC, och hur avverkningen stämmer med de reglerna.\n\nVänliga hälsningar\n${d.namn || "[Ditt namn]"}` };
 }
 
+export function media(d) {
+  const { p, frist, samrad, namn, varden, NAMN } = d, v = varden.filter(x => x.inne && x.id !== "kskog").map(x => NAMN[x.id].toLowerCase().replace("natura", "Natura"));
+  return { till: "", amne: `Nyhetstips: skog i ${ort(p.Kommun)} kan ${samrad ? "påverkas" : "avverkas"}`, text: ["Hej!", `En skog i ${ort(p.Kommun)} ${samrad ? "är anmäld för samråd hos Skogsstyrelsen" : "är anmäld för avverkning"}${frist.kvar > 0 ? ` och kan ${samrad ? "påverkas" : "avverkas"} från omkring ${frist.slut.toLocaleDateString("sv-SE", { day: "numeric", month: "long", year: "numeric" })}` : ""}.`, kort(d),
+    v.length ? `Enligt myndigheternas kartor berörs: ${v.join(", ")}.` : "", "Anmälan är offentlig, så ni kan begära ut handlingarna från Skogsstyrelsen och fråga hur de har bedömt naturvärdena. Artlistan bifogas.", "Jag svarar gärna på frågor. Svara på det här mejlet.", `Vänliga hälsningar\n${namn || "[Ditt namn]"}`].filter(Boolean).join("\n\n") };
+}
+
 export function handlingar({ p, samrad, namn }) {
   return { till: "skogsstyrelsen@skogsstyrelsen.se", amne: `Begäran om allmän handling, ärende ${p.Beteckn || ""}`,
     text: `Hej!\n\nJag vill ta del av handlingarna i ärende ${p.Beteckn || ""} (${ort(p.Kommun)}): ${samrad ? "samrådsanmälan" : "avverkningsanmälan"}, karta, planerad natur- och kulturmiljöhänsyn och eventuella beslut.\n\nSkicka dem gärna digitalt. Meddela mig först om det kostar något.\n\nVänliga hälsningar\n${namn || "[Ditt namn]"}` };
@@ -81,4 +87,8 @@ export function yttrande({ typ, till, projekt, nr, plats, saknas, forslag, namn 
   return { till, amne: `Synpunkter: ${projekt || "samråd"}${nr ? ", " + nr : ""}`, text: d.join("\n\n") };
 }
 
-export const lank = m => `mailto:${encodeURIComponent(m.till).replace("%40", "@")}?${m.kopia?.length ? "cc=" + m.kopia.map(x => encodeURIComponent(x).replace("%40", "@")).join(",") + "&" : ""}subject=${encodeURIComponent(m.amne)}&body=${encodeURIComponent(m.text.replace(/\r?\n/g, "\r\n"))}`;
+const e = encodeURIComponent, adr = l => l.map(x => e(x).replace("%40", "@")).join(",");
+export const lank = m => `mailto:${adr([m.till])}?${m.kopia?.length ? (m.hemlig ? "bcc=" : "cc=") + adr(m.kopia) + "&" : ""}subject=${e(m.amne)}&body=${e(m.text.replace(/\r?\n/g, "\r\n"))}`;
+// Webbmejl, för den som inte har någon mejlapp på datorn
+export const webb = { Gmail: m => `https://mail.google.com/mail/?view=cm&fs=1&to=${e(m.till)}&${m.hemlig ? "bcc" : "cc"}=${e((m.kopia || []).join(","))}&su=${e(m.amne)}&body=${e(m.text)}`,
+  Outlook: m => `https://outlook.live.com/mail/0/deeplink/compose?to=${e(m.till)}&${m.hemlig ? "bcc" : "cc"}=${e((m.kopia || []).join(","))}&subject=${e(m.amne)}&body=${e(m.text)}` };
